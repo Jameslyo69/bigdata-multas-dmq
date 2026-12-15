@@ -1,0 +1,22 @@
+# Datos: se conservan las carpetas, nunca su contenido
+datalake/**
+stream_input/**
+checkpoints/**
+!datalake/**/
+!stream_input/**/
+!checkpoints/**/
+!**/.gitkeep
+
+# Python y Jupyter
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+
+# Spark
+spark-warehouse/
+metastore_db/
+derby.log
+
+# Secretos
+.env
