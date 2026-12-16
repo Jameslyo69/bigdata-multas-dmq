@@ -1,0 +1,20 @@
+% Responsable: Eduardo Fogacho
+% Al ejecutar: añadir Q1, Q3, límites, registros en cuarentena, trazabilidad y captura de PushedFilters.
+\section{Calidad de datos y cuarentena}\label{sec:calidad}
+La limpieza empieza por los duplicados. Como \texttt{id\_multa} identifica cada infracción, se conserva
+un solo registro por identificador. Después se descartan las multas anuladas, que no representan
+recaudación, y se imputan los valores económicos ausentes según el tipo de infracción.
+
+Las velocidades anómalas se detectan con la regla del rango intercuartílico~\cite{tukey}, que considera
+atípico todo valor situado fuera del intervalo
+\begin{equation}
+[\,Q_1-1.5\cdot IQR\;;\;Q_3+1.5\cdot IQR\,],\qquad IQR=Q_3-Q_1 .
+\end{equation}
+Los cuartiles se estiman con \texttt{approxQuantile}, adecuado para grandes volúmenes porque evita
+ordenar por completo la columna. Los registros fuera del intervalo no se borran: se trasladan a
+\texttt{datalake/quarantine}. Una lectura de 280~km/h puede no servir para calcular un promedio, pero
+sí para localizar un fotorradar averiado.
+
+Al leer los datos, el filtrado aprovecha que Parquet guarda estadísticas por bloque. Cuando Spark
+puede trasladar una condición hasta la lectura, el plan la muestra como \texttt{PushedFilters} y se
+evita cargar bloques que no contienen filas útiles.

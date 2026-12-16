@@ -1,0 +1,31 @@
+\section{Introducción}
+Una multa de tránsito, vista por separado, dice poco: una placa, una vía, una hora y un valor. Cuando
+se reúnen millones, en cambio, empiezan a responder preguntas útiles para la ciudad: en qué corredores
+se concentran los excesos de velocidad, cuánto se recauda o qué sensores están fallando. El problema
+es que ese volumen deja de ser cómodo para las herramientas que cargan todo en la memoria de un solo
+proceso.
+
+Este proyecto simula ese escenario en seis corredores viales de Quito: Av.~Simón Bolívar, Ruta Viva,
+Av.~Mariscal Sucre, Túnel Guayasamín, Av.~10 de Agosto y Av.~Maldonado. El trabajo se divide en dos
+hitos. El primero, \texttt{v1-batch}, procesa el histórico por lotes; el segundo,
+\texttt{v2-streaming}, atiende la telemetría que llega cada dos segundos. Los datos son sintéticos, de
+modo que ninguna placa de este informe corresponde a un registro real obtenido por el equipo.
+
+El informe comienza por la infraestructura, ya implementada y comprobada en dos entornos
+(Sección~\ref{sec:infra}). Las Secciones~\ref{sec:generacion} a~\ref{sec:optimizacion} describen el
+diseño de las etapas de generación, limpieza, análisis y optimización que se apoyan en ella.
+
+\section{Objetivos}
+\subsection{Objetivo general}
+Construir una plataforma reproducible con Apache Spark que procese por lotes más de cinco millones de
+multas vehiculares y sirva de base para su monitoreo en tiempo real.
+
+\subsection{Objetivos específicos}
+\begin{itemize}
+\item Preparar un entorno de trabajo común, versionado y ejecutable en Google Colab y en Docker.
+\item Proteger las placas vehiculares mediante un código derivado con SHA-256.
+\item Generar un histórico sintético de más de cinco millones de registros con ruido controlado.
+\item Depurar los datos y aislar en cuarentena las lecturas de velocidad anómalas.
+\item Obtener indicadores de recaudación con la API de DataFrames y con SparkSQL.
+\item Analizar el plan de ejecución, particionar los resultados y comparar ambos entornos.
+\end{itemize}

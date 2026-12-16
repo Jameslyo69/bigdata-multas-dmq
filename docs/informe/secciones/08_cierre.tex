@@ -1,0 +1,31 @@
+\section{Conclusiones}
+\begin{itemize}
+\item La infraestructura común permitió ejecutar los mismos módulos en Colab y en Docker, con conteos
+y códigos de placa idénticos en ambos entornos.
+\item Centralizar la sesión de Spark dejó a la vista una diferencia de versiones que habría afectado la
+comparación de tiempos. Corregirla antes del benchmark resultó más sencillo que explicarla después.
+\item Las placas se sustituyen por códigos cortos y repetibles, útiles para estudiar la reincidencia sin
+exponer el dato original. La protección depende, sin embargo, de mantener la sal en secreto.
+\item El repositorio conserva el código y la configuración, mientras que los datos se regeneran; esto
+lo mantiene liviano y facilita repetir el trabajo.
+\end{itemize}
+
+\section*{Declaración de uso de inteligencia artificial}
+Se utilizó un asistente de inteligencia artificial como guía durante la preparación de la
+infraestructura, para proponer el código de configuración y para redactar el borrador de este informe.
+El código se ejecutó en los entornos del equipo y las capturas corresponden a esas ejecuciones.
+
+\begin{thebibliography}{9}\small
+\bibitem{zaharia} Zaharia, M., et al.: Apache Spark: A Unified Engine for Big Data Processing.
+Communications of the ACM 59(11), 56--65 (2016)
+\bibitem{reis} Reis, J., Housley, M.: Fundamentals of Data Engineering. O'Reilly Media, Sebastopol (2022)
+\bibitem{lopdp} Asamblea Nacional del Ecuador: Ley Orgánica de Protección de Datos Personales.
+Registro Oficial, Quinto Suplemento 459, 26 de mayo de 2021
+\bibitem{fips} National Institute of Standards and Technology: Secure Hash Standard (SHS).
+FIPS PUB 180-4 (2015)
+\bibitem{merkel} Merkel, D.: Docker: Lightweight Linux Containers for Consistent Development and
+Deployment. Linux Journal 2014(239) (2014)
+\bibitem{tukey} Tukey, J.W.: Exploratory Data Analysis. Addison-Wesley, Reading (1977)
+\bibitem{sparkconf} The Apache Software Foundation: Spark SQL Performance Tuning.
+\url{https://spark.apache.org/docs/latest/sql-performance-tuning.html}, último acceso: diciembre de 2026
+\end{thebibliography}

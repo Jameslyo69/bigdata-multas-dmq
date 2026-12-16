@@ -1,0 +1,14 @@
+% Responsable: Aaron Palacios
+% Al ejecutar: añadir tabla de recaudación por sector y tipo, comparación DataFrame/SQL y t_sql.
+\section{Análisis con DataFrames y SparkSQL}\label{sec:analitica}
+El análisis agrupa las multas por \texttt{sector\_vial} y \texttt{tipo\_infraccion} para obtener tres
+indicadores: recaudación total, valor promedio y número de infracciones. La misma consulta se plantea
+con la API de DataFrames y con SparkSQL, a través de una vista temporal. Ambas formas pasan por el
+mismo optimizador, por lo que deben devolver resultados equivalentes; contrastarlas sirve como control
+de consistencia.
+
+También conviene distinguir dos tipos de operaciones. En las transformaciones \emph{narrow}, como
+\texttt{filter} o \texttt{withColumn}, cada partición se procesa por separado. En las \emph{wide}, como
+\texttt{groupBy}, las filas de un mismo grupo pueden encontrarse en particiones distintas y deben
+redistribuirse. Ese intercambio, conocido como \emph{shuffle}, suele concentrar buena parte del costo
+de una consulta.

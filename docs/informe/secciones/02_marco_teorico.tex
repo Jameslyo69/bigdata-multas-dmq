@@ -1,0 +1,36 @@
+\section{Marco teórico}
+\subsection{Apache Spark}
+Apache Spark es un motor de procesamiento distribuido que ofrece una misma base para consultas SQL,
+trabajos por lotes y flujos de datos~\cite{zaharia}. Divide los datos en particiones y las procesa en
+paralelo. Por eso resulta útil incluso en una sola máquina: cada núcleo disponible se encarga de una
+parte del trabajo.
+
+\subsection{Data Lake por zonas}
+Un Data Lake conserva los datos en su formato original y los organiza según su grado de
+elaboración~\cite{reis}. La Tabla~\ref{tab:zonas} describe las zonas que se utilizan en el proyecto.
+
+\begin{table}[!htb]\centering\small
+\caption{Zonas de datos del proyecto.}\label{tab:zonas}
+\begin{tabular}{|l|l|p{5.3cm}|}\hline
+\textbf{Zona} & \textbf{Ruta} & \textbf{Propósito}\\\hline
+Raw & \texttt{datalake/raw} & Datos originales, tal como se generan.\\\hline
+Quarantine & \texttt{datalake/quarantine} & Registros anómalos aislados para su revisión.\\\hline
+Curated & \texttt{datalake/curated} & Resultados limpios y particionados.\\\hline
+Entrada viva & \texttt{stream\_input} & Archivos JSON de los fotorradares.\\\hline
+Checkpoints & \texttt{checkpoints} & Estado para recuperar el flujo tras un fallo.\\\hline
+\end{tabular}
+\end{table}
+
+\subsection{Protección de datos y funciones hash}
+En Ecuador, el tratamiento de datos personales está regulado por la Ley Orgánica de Protección de
+Datos Personales (LOPDP)~\cite{lopdp}. Una placa puede asociarse con una persona, por lo que no
+conviene dejarla visible en las etapas de análisis. SHA-256 es una función hash que transforma
+cualquier texto en una huella de 256~bits~\cite{fips}: la misma entrada produce siempre la misma
+salida, pero el cálculo no está diseñado para revertirse. Si a la entrada se le añade un valor
+secreto, llamado \emph{sal}, también se dificulta adivinar la placa probando todas las combinaciones
+posibles.
+
+\subsection{Contenedores}
+Un contenedor empaqueta una aplicación junto con sus dependencias, de manera que se ejecute igual en
+distintos equipos~\cite{merkel}. En este proyecto, Docker evita la conocida excusa de ``en mi máquina
+sí funciona'': Java, Python y Spark vienen instalados en la misma imagen para todo el equipo.

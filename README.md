@@ -20,11 +20,11 @@ Los datos son **sintéticos** y se generan con la semilla fija `SEED = 42`.
 
 | Integrante | Responsabilidad | Rama |
 |---|---|---|
-| James | Infraestructura, LOPDP, esquemas y Docker | `feature/james-infra` |
-| Emanuel | Generador batch y productor en vivo | `feature/emanuel-generator` |
-| Eduardo | Calidad de datos, cuarentena IQR y alertas | `feature/eduardo-calidad` |
-| Aaron | Transformaciones, SparkSQL y ventanas | `feature/aaron-analitica` |
-| Adrián | Optimización, particionamiento y checkpoints | `feature/adrian-optimizacion` |
+| James Caiño | Infraestructura, LOPDP, esquemas y Docker | `feature/james-infra` |
+| Emanuel Encalado | Generador batch y productor en vivo | `feature/emanuel-generator` |
+| Eduardo Fogacho | Calidad de datos, cuarentena IQR y alertas | `feature/eduardo-calidad` |
+| Aaron Palacios | Transformaciones, SparkSQL y ventanas | `feature/aaron-analitica` |
+| Adrián Trujillo | Optimización, particionamiento y checkpoints | `feature/adrian-optimizacion` |
 
 ## Estructura
 

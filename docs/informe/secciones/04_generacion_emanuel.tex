@@ -1,0 +1,14 @@
+% Responsable: Emanuel Encalado
+% Al ejecutar: añadir fragmento de gen_batch_5m.py, captura, filas reales y t_gen.
+\section{Generación del histórico de multas}\label{sec:generacion}
+El histórico se genera directamente con Spark. La función \texttt{spark.range} crea una secuencia
+distribuida de identificadores y, a partir de ella, se calculan las demás columnas sin reunir los
+datos en un solo proceso. La semilla \texttt{SEED = 42}, definida en la configuración común, permite
+repetir la generación con los mismos parámetros.
+
+Un conjunto perfecto no serviría para probar la limpieza. Por eso el diseño incorpora cuatro
+problemas habituales en un sistema real: multas duplicadas, un 5\,\% de valores nulos en
+\texttt{valor\_multa\_usd}, lecturas de velocidad superiores a 250~km/h y registros con estado
+\texttt{Anulada}. Las velocidades normales se sitúan entre 30 y 140~km/h, de manera que los fallos del
+sensor quedan claramente separados. El resultado se almacena en formato Parquet en la zona
+\texttt{datalake/raw}, que no se modifica en las etapas siguientes.

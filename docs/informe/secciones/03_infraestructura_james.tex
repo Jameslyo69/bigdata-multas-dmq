@@ -1,0 +1,201 @@
+% Responsable: James
+\section{Infraestructura, gobernanza y entornos}\label{sec:infra}
+Antes de mover millones de registros hacía falta un lugar común donde trabajar. Esta sección describe
+las piezas que utiliza el resto del equipo: el repositorio, la sesión de Spark, la protección de
+placas y el contenedor de Docker.
+
+\subsection{Repositorio y organización del trabajo}
+El proyecto se encuentra en el repositorio público \texttt{bigdata-multas-dmq}
+(Figura~\ref{fig:repo}). La rama \texttt{main} reúne el trabajo integrado y el flujo acordado asigna a
+cada integrante una rama propia, como \texttt{feature/james-infra}. Los cambios llegan a \texttt{main} mediante un
+\emph{pull request}, como el de la Figura~\ref{fig:pr}, lo que deja constancia de quién hizo cada
+aporte.
+
+\begin{figure}[!htb]\centering
+\includegraphics[width=.66\linewidth]{repo_main}
+\caption{Estructura del repositorio en la rama \texttt{main}.}\label{fig:repo}
+\end{figure}
+
+\begin{figure}[!htb]\centering
+\includegraphics[width=.92\linewidth]{pull_request}
+\caption{Integración de la configuración de Spark y la protección de placas.}\label{fig:pr}
+\end{figure}
+
+Las carpetas del Data Lake se conservan en Git mediante archivos vacíos \texttt{.gitkeep}. Su
+contenido, en cambio, se excluye con \texttt{.gitignore}: los datos se pueden volver a generar a
+partir de la semilla, así que no tiene sentido cargar el repositorio con ellos.
+
+\subsection{Configuración de la sesión de Spark}
+Si cada persona iniciara Spark a su manera, comparar resultados sería casi imposible. Por eso la
+configuración se centralizó en \texttt{src/config/spark\_session.py}. El Código~\ref{cod:spark} muestra
+la parte principal: la función reconoce el entorno, asigna 4~GB al driver en Colab y 2~GB en Docker, y
+mantiene iguales los demás parámetros.
+
+\needspace{20\baselineskip}
+\begin{lstlisting}[language=Python,firstnumber=31,caption={Creación de la sesión en \texttt{spark\_session.py}.},label=cod:spark]
+    if memoria is None:
+        memoria = os.environ.get("SPARK_MEMORIA", "4g" if en_colab() else "2g")
+
+    spark = (
+        SparkSession.builder
+        .appName(app_name)
+        .master("local[*]")
+        .config("spark.driver.memory", memoria)
+        .config("spark.sql.shuffle.partitions", str(particiones))
+        .config("spark.sql.adaptive.enabled", "true")
+        .config("spark.sql.parquet.compression.codec", "snappy")
+        .config("spark.sql.session.timeZone", "America/Guayaquil")
+        .config("spark.ui.port", "4040")
+        .getOrCreate()
+    )
+    spark.sparkContext.setLogLevel("WARN")
+    return spark
+\end{lstlisting}
+
+El número de particiones de \emph{shuffle} se redujo de 200, el valor predeterminado de
+Spark~\cite{sparkconf}, a 8. En una sola máquina, repartir el trabajo en cientos de tareas muy
+pequeñas añade más coordinación que beneficio. También se fijó la zona horaria de Ecuador, para que
+las fechas se interpreten igual en la nube y en el equipo local. La Figura~\ref{fig:colab} muestra la
+configuración activa en Colab.
+
+\begin{figure}[!htb]\centering
+\includegraphics[width=.72\linewidth]{colab_config}
+\caption{Preparación del entorno y sesión de Spark 4.3.0 en Google Colab.}\label{fig:colab}
+\end{figure}
+
+\subsection{Protección de las placas}
+La función \texttt{anonimizar\_placas} sustituye la columna \texttt{placa} por \texttt{placa\_hash}
+(Código~\ref{cod:hash}). Primero unifica la escritura, de modo que \texttt{PBC-1234} y
+\texttt{pbc~1234} se reconozcan como el mismo vehículo. Después añade la sal, calcula SHA-256,
+conserva los primeros ocho caracteres hexadecimales y elimina la placa original.
+
+\begin{lstlisting}[language=Python,firstnumber=27,caption={Cálculo del código de placa en \texttt{lopdp.py}.},label=cod:hash]
+    sal = sal or obtener_sal()
+    placa = F.regexp_replace(F.upper(F.col(columna)), "[^A-Z0-9]", "")
+    return F.substring(F.sha2(F.concat(F.lit(sal), placa), 256), 1, LONGITUD_HASH)
+
+
+def anonimizar_placas(df, columna="placa", sal=None):
+    """Agrega placa_hash y elimina la placa original del DataFrame."""
+    return df.withColumn("placa_hash", hash_placa(columna, sal)).drop(columna)
+\end{lstlisting}
+
+Se usaron funciones nativas de Spark en lugar de una función de Python definida por el usuario. Así,
+el cálculo se realiza dentro del motor y no es necesario enviar cada fila a un proceso de Python.
+
+La prueba con cuatro placas inventadas (Figura~\ref{fig:lopdp}) confirmó lo esperado: las dos formas
+de escribir la misma placa produjeron el código \texttt{1cbda0f4}, la tercera obtuvo uno distinto y el
+valor nulo se mantuvo nulo. Luego se repitió el proceso con 5\,000\,000 de filas y todos los códigos
+conservaron una longitud de ocho caracteres (Figura~\ref{fig:masivo}).
+
+\begin{figure}[!htb]\centering
+\includegraphics[width=.72\linewidth]{lopdp_colab}
+\caption{Prueba de la protección de placas con cuatro registros.}\label{fig:lopdp}
+\end{figure}
+
+\begin{figure}[!htb]\centering
+\includegraphics[width=.72\linewidth]{lopdp_5m}
+\caption{Verificación de la longitud del código en cinco millones de filas.}\label{fig:masivo}
+\end{figure}
+
+Conviene reconocer los límites de esta solución. En sentido estricto se trata de una
+\emph{seudonimización}: quien conozca la sal puede volver a calcular los códigos. El aviso visible en
+la Figura~\ref{fig:lopdp} recuerda que se empleó una sal de demostración, pública y apta solo para datos sintéticos;
+con datos reales debe definirse la variable \texttt{LOPDP\_SALT} fuera del repositorio. Además, al
+conservar solo ocho caracteres existen $2^{32}$ códigos posibles, por lo que dos placas distintas
+podrían coincidir. El número esperado de pares coincidentes para $n$ placas es, aproximadamente,
+\begin{equation}
+E \approx \frac{n^{2}}{2\cdot 2^{32}} .
+\end{equation}
+Para un millón de placas distintas, $E \approx 116$. Es una proporción pequeña para un análisis
+agregado, pero impide usar el código como identificador definitivo de un vehículo.
+
+\subsection{Entorno local con Docker}
+El segundo entorno se define en \texttt{docker-compose.yml} (Código~\ref{cod:compose}). Utiliza la
+imagen \texttt{pyspark-notebook} de Jupyter, publica JupyterLab en el puerto 8888 y Spark UI en el
+4040, y comparte la carpeta del repositorio con el contenedor. Ambos puertos se limitan a
+\texttt{127.0.0.1} para que solo sean accesibles desde el propio equipo.
+
+\begin{lstlisting}[firstnumber=1,morecomment={[l]{\#}},caption={Definición del servicio en \texttt{docker-compose.yml}.},label=cod:compose]
+services:
+  spark:
+    image: quay.io/jupyter/pyspark-notebook:latest
+    container_name: multas-dmq
+    ports:
+      - "127.0.0.1:8888:8888"   # JupyterLab
+      - "127.0.0.1:4040:4040"   # Spark UI
+    volumes:
+      - .:/home/jovyan/work     # Tu repo, compartido con el contenedor
+    environment:
+      JUPYTER_TOKEN: multas-dmq
+      SPARK_MEMORIA: 2g
+    mem_limit: 4g
+\end{lstlisting}
+
+La Figura~\ref{fig:up} muestra el contenedor en funcionamiento y con estado \texttt{healthy}. Dentro
+de él se ejecutó el mismo código que en Colab, sin modificar los módulos del proyecto
+(Figura~\ref{fig:docker}). La prueba de las placas devolvió también los códigos \texttt{1cbda0f4} y
+\texttt{ac94488d} (Figura~\ref{fig:dlopdp}).
+
+\begin{figure}[!htb]\centering
+\includegraphics[width=.92\linewidth]{docker_up}
+\caption{Arranque y estado del contenedor \texttt{multas-dmq}.}\label{fig:up}
+\end{figure}
+
+\begin{figure}[!htb]\centering
+\includegraphics[width=.78\linewidth]{docker_config}
+\caption{Sesión de Spark 4.3.0 iniciada en el contenedor de Docker.}\label{fig:docker}
+\end{figure}
+
+\begin{figure}[!htb]\centering
+\includegraphics[width=.82\linewidth]{docker_lopdp}
+\caption{Prueba de la protección de placas en Docker.}\label{fig:dlopdp}
+\end{figure}
+
+\subsection{Comparación de los entornos}
+En las primeras pruebas, Colab usaba Spark 4.0.5 y la imagen de Docker incluía la versión 4.3.0.
+Comparar tiempos en esas condiciones habría mezclado dos efectos: el equipo y la versión del motor.
+Para evitarlo, se instaló Spark 4.3.0 también en Colab. La Tabla~\ref{tab:hardware} resume las
+características que sí difieren y que deben considerarse al interpretar el benchmark. Los datos del
+procesador y la memoria se consultaron dentro de cada entorno (Figura~\ref{fig:hw}).
+
+\begin{figure}[!htb]\centering
+\includegraphics[width=.78\linewidth]{colab_hardware}\\[5pt]
+\includegraphics[width=.78\linewidth]{docker_hardware}
+\caption{Recursos visibles en Google Colab (arriba) y en Docker (abajo).}\label{fig:hw}
+\end{figure}
+
+\begin{table}[!htb]\centering\small
+\caption{Características de los entornos de ejecución.}\label{tab:hardware}
+\begin{tabular}{|p{4.1cm}|p{3.1cm}|p{3.5cm}|}\hline
+\textbf{Característica} & \textbf{Google Colab} & \textbf{Docker local}\\\hline
+Procesador & Intel Xeon 2.20~GHz & AMD Ryzen 7 7735HS\\\hline
+Núcleos lógicos visibles & 2 & 16\\\hline
+Memoria total visible & 12~GiB & 7.4~GiB\\\hline
+Límite del contenedor & No aplica & 4~GiB\\\hline
+Memoria del driver & 4~GB & 2~GB\\\hline
+Particiones de \emph{shuffle} & 8 & 8\\\hline
+Versión de Spark & 4.3.0 & 4.3.0\\\hline
+\end{tabular}
+\end{table}
+
+El equipo anfitrión dispone de 16~GB de RAM, aunque Docker solo ve una parte. Una medición puntual con
+\texttt{docker stats} (Figura~\ref{fig:stats}) registró un uso de 1.315~GiB, equivalente al 32.89\,\%
+del límite de 4~GiB, y un 20.07\,\% de CPU. Es una fotografía de un instante y no un promedio de
+carga, pero indica que en ese momento el contenedor trabajaba con margen de memoria.
+
+\begin{figure}[!htb]\centering
+\includegraphics[width=.92\linewidth]{docker_stats}
+\caption{Consumo de recursos del contenedor con \texttt{docker stats}.}\label{fig:stats}
+\end{figure}
+
+Para comprobar la equivalencia, ambos entornos repartieron 5\,000\,000 de identificadores en seis
+grupos. Los dos obtuvieron los mismos conteos: 833\,334 filas en los dos primeros grupos y 833\,333 en
+los cuatro restantes (Figura~\ref{fig:conteo}).
+
+\begin{figure}[!htb]\centering
+\includegraphics[width=.68\linewidth]{colab_conteo}\\[5pt]
+\includegraphics[width=.68\linewidth]{docker_conteo}
+\caption{Conteo de cinco millones de filas en Google Colab (arriba) y en Docker (abajo).}\label{fig:conteo}
+\end{figure}
+\FloatBarrier

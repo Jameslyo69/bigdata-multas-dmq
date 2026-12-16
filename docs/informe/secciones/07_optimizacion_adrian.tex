@@ -1,0 +1,18 @@
+% Responsable: Adrián Trujillo
+% Al ejecutar: añadir .explain, captura de carpetas y tabla con t_gen, t_batch, t_write y t_sql.
+\section{Optimización física y benchmark}\label{sec:optimizacion}
+El plan obtenido con \texttt{.explain('formatted')} permite ver qué hará Spark antes de ejecutar la
+consulta. Interesan sobre todo cuatro operadores: \texttt{FileScan}, que lee los archivos;
+\texttt{Filter}, que descarta filas; \texttt{HashAggregate}, que calcula los indicadores; y
+\texttt{Exchange}, que señala la presencia de un \emph{shuffle}.
+
+Los resultados se guardan en la zona \texttt{curated}, particionados por \texttt{sector\_vial}. Esta
+decisión crea una carpeta por corredor y, si una consulta solo necesita la Ruta Viva, Spark puede
+ignorar las demás. El ahorro se conoce como \emph{partition pruning}. La columna es apropiada porque
+solo tiene seis valores; particionar por \texttt{placa\_hash}, en cambio, produciría una enorme
+cantidad de carpetas con muy pocos datos.
+
+El benchmark contempla cuatro tiempos: generación ($t_{gen}$), procesamiento por lotes ($t_{batch}$),
+escritura ($t_{write}$) y consulta SQL ($t_{sql}$). Las mediciones se realizan con la misma versión de
+Spark y el mismo volumen en los dos entornos de la Tabla~\ref{tab:hardware}, para que la comparación
+refleje principalmente las diferencias de recursos.
