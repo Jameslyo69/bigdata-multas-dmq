@@ -39,3 +39,50 @@ def eliminar_duplicados(df: DataFrame) -> DataFrame:
     """
 
     return df.dropDuplicates(["id_multa"])
+
+
+def calcular_iqr(
+    df: DataFrame,
+    columna: str = "velocidad_kmh"
+) -> dict:
+    """
+    Calcula los cuartiles, el rango intercuartílico
+    y los límites estadísticos de una variable numérica.
+    """
+
+    cuantiles = df.approxQuantile(
+        columna,
+        [0.25, 0.75],
+        0.001
+    )
+
+    if len(cuantiles) != 2:
+        raise ValueError("No existen datos suficientes para calcular IQR.")
+
+    q1, q3 = cuantiles
+
+    iqr = q3 - q1
+
+    return {
+        "q1": q1,
+        "q3": q3,
+        "iqr": iqr,
+        "limite_inferior": q1 - 1.5 * iqr,
+        "limite_superior": q3 + 1.5 * iqr
+    }
+
+
+def detectar_outliers(
+    df: DataFrame,
+    resultado_iqr: dict,
+    columna: str = "velocidad_kmh"
+) -> DataFrame:
+    """
+    Identifica registros fuera de los límites
+    estadísticos establecidos mediante IQR.
+    """
+
+    return df.filter(
+        (F.col(columna) < resultado_iqr["limite_inferior"]) |
+        (F.col(columna) > resultado_iqr["limite_superior"])
+    )
