@@ -86,3 +86,54 @@ def detectar_outliers(
         (F.col(columna) < resultado_iqr["limite_inferior"]) |
         (F.col(columna) > resultado_iqr["limite_superior"])
     )
+
+
+def separar_cuarentena(
+    df: DataFrame,
+    umbral: float = 250
+) -> tuple[DataFrame, DataFrame]:
+    """
+    Separa las lecturas anómalas del sensor de los
+    registros que continúan en el pipeline de calidad.
+    """
+
+    df_cuarentena = df.filter(
+        F.col("velocidad_kmh") > umbral
+    )
+
+    df_validos = df.filter(
+        F.col("velocidad_kmh") <= umbral
+    )
+
+    return df_validos, df_cuarentena
+
+
+def guardar_cuarentena(
+    df: DataFrame,
+    ruta: str
+) -> None:
+    """
+    Almacena las lecturas anómalas en formato Parquet
+    dentro de la capa QUARANTINE del Data Lake.
+    """
+
+    df.write.mode("overwrite").parquet(ruta)
+
+
+def descartar_anuladas(
+    df: DataFrame
+) -> tuple[DataFrame, DataFrame]:
+    """
+    Descarta exclusivamente las multas anuladas
+    cuyo valor monetario es nulo.
+    """
+
+    condicion_descarte = (
+        (F.col("estado_pago") == "Anulada") &
+        F.col("valor_multa_usd").isNull()
+    )
+
+    df_descartados = df.filter(condicion_descarte)
+    df_filtrados = df.filter(~condicion_descarte)
+
+    return df_filtrados, df_descartados
