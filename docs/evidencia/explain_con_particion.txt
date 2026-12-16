@@ -1,0 +1,16 @@
+== Physical Plan ==
+* ColumnarToRow (2)
++- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [8]: [id_multa#490L, placa_hash#491, fecha_hora#492, tipo_infraccion#493, velocidad_kmh#494, valor_multa_usd#495, estado_pago#496, sector_vial#497]
+Batched: true
+Location: InMemoryFileIndex [file:/home/jovyan/work/datalake/curated/multas_limpias]
+PartitionFilters: [isnotnull(sector_vial#497), (sector_vial#497 = Ruta_Viva)]
+ReadSchema: struct<id_multa:bigint,placa_hash:string,fecha_hora:timestamp,tipo_infraccion:string,velocidad_kmh:double,valor_multa_usd:double,estado_pago:string>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [8]: [id_multa#490L, placa_hash#491, fecha_hora#492, tipo_infraccion#493, velocidad_kmh#494, valor_multa_usd#495, estado_pago#496, sector_vial#497]
+
+

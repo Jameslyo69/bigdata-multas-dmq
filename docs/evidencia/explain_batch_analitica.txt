@@ -1,0 +1,89 @@
+== Physical Plan ==
+AdaptiveSparkPlan (14)
++- Sort (13)
+   +- Exchange (12)
+      +- HashAggregate (11)
+         +- Exchange (10)
+            +- HashAggregate (9)
+               +- SortAggregate (8)
+                  +- Sort (7)
+                     +- Exchange (6)
+                        +- SortAggregate (5)
+                           +- Sort (4)
+                              +- Project (3)
+                                 +- Filter (2)
+                                    +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [6]: [id_multa#38L, sector_vial#41, tipo_infraccion#42, velocidad_kmh#43, valor_multa_usd#44, estado_pago#45]
+Batched: true
+Location: InMemoryFileIndex [file:/home/jovyan/work/datalake/raw/multas_quito_batch.parquet]
+PushedFilters: [IsNotNull(estado_pago), IsNotNull(velocidad_kmh), Not(EqualTo(estado_pago,Anulada)), LessThanOrEqual(velocidad_kmh,250.0), IsNotNull(valor_multa_usd)]
+ReadSchema: struct<id_multa:bigint,sector_vial:string,tipo_infraccion:string,velocidad_kmh:double,valor_multa_usd:double,estado_pago:string>
+
+(2) Filter
+Input [6]: [id_multa#38L, sector_vial#41, tipo_infraccion#42, velocidad_kmh#43, valor_multa_usd#44, estado_pago#45]
+Condition : ((((isnotnull(estado_pago#45) AND isnotnull(velocidad_kmh#43)) AND NOT (estado_pago#45 = Anulada)) AND (velocidad_kmh#43 <= 250.0)) AND isnotnull(valor_multa_usd#44))
+
+(3) Project
+Output [4]: [id_multa#38L, sector_vial#41, tipo_infraccion#42, valor_multa_usd#44]
+Input [6]: [id_multa#38L, sector_vial#41, tipo_infraccion#42, velocidad_kmh#43, valor_multa_usd#44, estado_pago#45]
+
+(4) Sort
+Input [4]: [id_multa#38L, sector_vial#41, tipo_infraccion#42, valor_multa_usd#44]
+Arguments: [id_multa#38L ASC NULLS FIRST], false, 0
+
+(5) SortAggregate
+Input [4]: [id_multa#38L, sector_vial#41, tipo_infraccion#42, valor_multa_usd#44]
+Keys [1]: [id_multa#38L]
+Functions [3]: [partial_first(sector_vial#41, false), partial_first(tipo_infraccion#42, false), partial_first(valor_multa_usd#44, false)]
+Aggregate Attributes [6]: [first#83, valueSet#84, first#85, valueSet#86, first#87, valueSet#88]
+Results [7]: [id_multa#38L, first#89, valueSet#90, first#91, valueSet#92, first#93, valueSet#94]
+
+(6) Exchange
+Input [7]: [id_multa#38L, first#89, valueSet#90, first#91, valueSet#92, first#93, valueSet#94]
+Arguments: hashpartitioning(id_multa#38L, 8), ENSURE_REQUIREMENTS, [plan_id=149]
+
+(7) Sort
+Input [7]: [id_multa#38L, first#89, valueSet#90, first#91, valueSet#92, first#93, valueSet#94]
+Arguments: [id_multa#38L ASC NULLS FIRST], false, 0
+
+(8) SortAggregate
+Input [7]: [id_multa#38L, first#89, valueSet#90, first#91, valueSet#92, first#93, valueSet#94]
+Keys [1]: [id_multa#38L]
+Functions [3]: [first(sector_vial#41, false), first(tipo_infraccion#42, false), first(valor_multa_usd#44, false)]
+Aggregate Attributes [3]: [first(sector_vial#41)()#65, first(tipo_infraccion#42)()#67, first(valor_multa_usd#44)()#71]
+Results [3]: [first(sector_vial#41)()#65 AS sector_vial#66, first(tipo_infraccion#42)()#67 AS tipo_infraccion#68, first(valor_multa_usd#44)()#71 AS valor_multa_usd#72]
+
+(9) HashAggregate
+Input [3]: [sector_vial#66, tipo_infraccion#68, valor_multa_usd#72]
+Keys [2]: [sector_vial#66, tipo_infraccion#68]
+Functions [3]: [partial_sum(valor_multa_usd#72), partial_avg(valor_multa_usd#72), partial_count(1)]
+Aggregate Attributes [4]: [sum#75, sum#76, count#77L, count#78L]
+Results [6]: [sector_vial#66, tipo_infraccion#68, sum#79, sum#80, count#81L, count#82L]
+
+(10) Exchange
+Input [6]: [sector_vial#66, tipo_infraccion#68, sum#79, sum#80, count#81L, count#82L]
+Arguments: hashpartitioning(sector_vial#66, tipo_infraccion#68, 8), ENSURE_REQUIREMENTS, [plan_id=154]
+
+(11) HashAggregate
+Input [6]: [sector_vial#66, tipo_infraccion#68, sum#79, sum#80, count#81L, count#82L]
+Keys [2]: [sector_vial#66, tipo_infraccion#68]
+Functions [3]: [sum(valor_multa_usd#72), avg(valor_multa_usd#72), count(1)]
+Aggregate Attributes [3]: [sum(valor_multa_usd#72)#59, avg(valor_multa_usd#72)#60, count(1)#58L]
+Results [5]: [sector_vial#66, tipo_infraccion#68, sum(valor_multa_usd#72)#59 AS total_usd#47, avg(valor_multa_usd#72)#60 AS promedio_usd#48, count(1)#58L AS n_multas#49L]
+
+(12) Exchange
+Input [5]: [sector_vial#66, tipo_infraccion#68, total_usd#47, promedio_usd#48, n_multas#49L]
+Arguments: rangepartitioning(total_usd#47 DESC NULLS LAST, 8), ENSURE_REQUIREMENTS, [plan_id=157]
+
+(13) Sort
+Input [5]: [sector_vial#66, tipo_infraccion#68, total_usd#47, promedio_usd#48, n_multas#49L]
+Arguments: [total_usd#47 DESC NULLS LAST], true, 0
+
+(14) AdaptiveSparkPlan
+Output [5]: [sector_vial#66, tipo_infraccion#68, total_usd#47, promedio_usd#48, n_multas#49L]
+Arguments: isFinalPlan=false
+
+
