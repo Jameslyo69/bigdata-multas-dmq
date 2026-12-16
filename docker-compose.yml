@@ -1,0 +1,13 @@
+services:
+  spark:
+    image: quay.io/jupyter/pyspark-notebook:latest
+    container_name: multas-dmq
+    ports:
+      - "127.0.0.1:8888:8888"   # JupyterLab
+      - "127.0.0.1:4040:4040"   # Spark UI
+    volumes:
+      - .:/home/jovyan/work     # Tu repo, compartido con el contenedor
+    environment:
+      JUPYTER_TOKEN: multas-dmq
+      SPARK_MEMORIA: 2g
+    mem_limit: 4g
