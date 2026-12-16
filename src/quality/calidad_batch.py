@@ -208,3 +208,134 @@ def imputar_montos(df: DataFrame) -> DataFrame:
     )
 
     return df_imputado.drop("mediana_tipo")
+
+
+def limpiar_multas(
+    df_raw: DataFrame,
+    ruta_cuarentena: str,
+    umbral: float = 250
+) -> dict:
+    """
+    Ejecuta el pipeline integral de calidad de datos.
+
+    Retorna el DataFrame limpio, los datos de auditoría
+    y las métricas del procesamiento.
+    """
+
+    from src.config.spark_schemas import (
+        ESQUEMA_MULTAS,
+        validar_esquema
+    )
+
+    # 1. Validar el esquema de entrada
+    df_raw = validar_esquema(df_raw)
+
+    # 2. Diagnóstico inicial
+    inicial = diagnosticar(df_raw).first().asDict()
+
+    # 3. Deduplicación distribuida
+    df_unicos = eliminar_duplicados(df_raw).cache()
+    total_unicos = df_unicos.count()
+
+    # 4. Detección estadística de anomalías
+    resultado_iqr = calcular_iqr(df_unicos)
+
+    df_outliers = detectar_outliers(
+        df_unicos,
+        resultado_iqr
+    )
+
+    total_outliers = df_outliers.count()
+
+    # 5. Separación y persistencia de cuarentena
+    df_validos, df_cuarentena = separar_cuarentena(
+        df_unicos,
+        umbral
+    )
+
+    total_cuarentena = df_cuarentena.count()
+
+    guardar_cuarentena(
+        df_cuarentena,
+        ruta_cuarentena
+    )
+
+    # 6. Descarte inteligente
+    df_filtrados, df_descartados = descartar_anuladas(
+        df_validos
+    )
+
+    total_descartados = df_descartados.count()
+
+    # 7. Imputación condicional
+    df_auditoria = imputar_montos(
+        df_filtrados
+    ).cache()
+
+    total_imputados = df_auditoria.filter(
+        F.col("valor_imputado")
+    ).count()
+
+    # 8. Recuperar el contrato original
+    df_limpio = validar_esquema(
+        df_auditoria.select(
+            *ESQUEMA_MULTAS.fieldNames()
+        )
+    )
+
+    # 9. Diagnóstico final
+    final = diagnosticar(df_limpio).first().asDict()
+
+    duplicados = (
+        inicial["total_registros"] - total_unicos
+    )
+
+    # 10. Consolidar indicadores de calidad
+    metricas = {
+        "total_raw": inicial["total_registros"],
+        "total_unicos": total_unicos,
+        "duplicados_eliminados": duplicados,
+        "total_outliers_iqr": total_outliers,
+        "total_cuarentena": total_cuarentena,
+        "total_descartados": total_descartados,
+        "total_imputados": total_imputados,
+        "total_limpios": final["total_registros"],
+        "montos_nulos_finales": final["montos_nulos"]
+    }
+
+    # 11. Validar la conservación de registros
+    assert inicial["total_registros"] == (
+        final["total_registros"] +
+        duplicados +
+        total_cuarentena +
+        total_descartados
+    )
+
+    # 12. Validar la calidad final
+    assert final["total_registros"] == final["ids_unicos"]
+    assert final["montos_nulos"] == 0
+    assert final["anuladas_sin_valor"] == 0
+
+    assert df_limpio.filter(
+        F.col("velocidad_kmh") > umbral
+    ).count() == 0
+
+    # Validar la persistencia de cuarentena
+    assert df_raw.sparkSession.read.parquet(
+        ruta_cuarentena
+    ).count() == total_cuarentena
+
+    # Liberar la caché intermedia
+    df_unicos.unpersist()
+
+    # 13. Retornar los resultados del pipeline
+    return {
+        "df_limpio": df_limpio,
+        "df_auditoria": df_auditoria,
+        "df_cuarentena": df_cuarentena,
+        "df_descartados": df_descartados,
+        "iqr": resultado_iqr,
+        "diagnostico_inicial": inicial,
+        "diagnostico_final": final,
+        "metricas": metricas
+    }
