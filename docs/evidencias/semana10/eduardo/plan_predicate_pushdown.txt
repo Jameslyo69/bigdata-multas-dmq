@@ -1,0 +1,21 @@
+== Physical Plan ==
+* Filter (3)
++- * ColumnarToRow (2)
+   +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [8]: [id_multa#18426L, placa_hash#18427, fecha_hora#18428, sector_vial#18429, tipo_infraccion#18430, velocidad_kmh#18431, valor_multa_usd#18432, estado_pago#18433]
+Batched: true
+Location: InMemoryFileIndex [file:/content/bigdata-multas-dmq/datalake/raw/multas_quito_batch.parquet]
+PushedFilters: [IsNotNull(velocidad_kmh), GreaterThan(velocidad_kmh,250.0)]
+ReadSchema: struct<id_multa:bigint,placa_hash:string,fecha_hora:timestamp,sector_vial:string,tipo_infraccion:string,velocidad_kmh:double,valor_multa_usd:double,estado_pago:string>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [8]: [id_multa#18426L, placa_hash#18427, fecha_hora#18428, sector_vial#18429, tipo_infraccion#18430, velocidad_kmh#18431, valor_multa_usd#18432, estado_pago#18433]
+
+(3) Filter [codegen id : 1]
+Input [8]: [id_multa#18426L, placa_hash#18427, fecha_hora#18428, sector_vial#18429, tipo_infraccion#18430, velocidad_kmh#18431, valor_multa_usd#18432, estado_pago#18433]
+Condition : (isnotnull(velocidad_kmh#18431) AND (velocidad_kmh#18431 > 250.0))
+
+
