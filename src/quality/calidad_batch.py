@@ -137,3 +137,74 @@ def descartar_anuladas(
     df_filtrados = df.filter(~condicion_descarte)
 
     return df_filtrados, df_descartados
+
+
+def calcular_medianas(df: DataFrame) -> DataFrame:
+    """
+    Calcula la mediana aproximada del valor monetario
+    por tipo de infracción.
+    """
+
+    return (
+        df.groupBy("tipo_infraccion")
+        .agg(
+            F.percentile_approx(
+                "valor_multa_usd",
+                0.5,
+                10000
+            ).alias("mediana_tipo")
+        )
+    )
+
+
+def imputar_montos(df: DataFrame) -> DataFrame:
+    """
+    Aplica imputación condicional por gravedad
+    y mediana por tipo de infracción.
+    """
+
+    df_medianas = calcular_medianas(df)
+
+    # Identificar los montos faltantes para auditoría
+    df_preparado = df.withColumn(
+        "valor_imputado",
+        F.col("valor_multa_usd").isNull()
+    )
+
+    # Unión optimizada mediante Broadcast Join
+    df_preparado = df_preparado.join(
+        F.broadcast(df_medianas),
+        on="tipo_infraccion",
+        how="left"
+    )
+
+    # Aplicar imputación condicional
+    df_imputado = df_preparado.withColumn(
+        "valor_multa_usd",
+
+        # Conservar los montos existentes
+        F.when(
+            F.col("valor_multa_usd").isNotNull(),
+            F.col("valor_multa_usd")
+        )
+
+        # Reconstruir el monto según la velocidad
+        .when(
+            (F.col("tipo_infraccion") == "Exceso Velocidad") &
+            F.col("velocidad_kmh").between(90, 140),
+
+            F.round(
+                150 + (
+                    (F.col("velocidad_kmh") - 90) / 50
+                ) * 310,
+                2
+            )
+        )
+
+        # Imputar mediante la mediana por categoría
+        .otherwise(
+            F.round(F.col("mediana_tipo"), 2)
+        )
+    )
+
+    return df_imputado.drop("mediana_tipo")
