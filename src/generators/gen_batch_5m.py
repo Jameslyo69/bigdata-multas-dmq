@@ -17,9 +17,7 @@ from src.config.lopdp import anonimizar_placas
 from src.config.spark_schemas import ESQUEMA_MULTAS, validar_esquema
 from src.config.spark_session import RAW, SEED, crear_spark, mostrar_config
 
-FILAS_MUESTRA = 100_000
 FILAS_BATCH = 5_000_000
-RUTA_MUESTRA = f"{RAW}/multas_quito_muestra_100k.parquet"
 RUTA_BATCH = f"{RAW}/multas_quito_batch.parquet"
 PARTICIONES = 8
 N_VEHICULOS = 500_000
@@ -235,27 +233,3 @@ def mostrar_patrones(df):
         F.round(F.avg("valor_multa_usd"), 2).alias("valor_medio"), *porcentajes,
     ).orderBy("valor_medio").show(truncate=False)
     df.groupBy(F.hour("fecha_hora").alias("hora")).count().orderBy("hora").show(24)
-
-
-def main():
-    parser = argparse.ArgumentParser(description="Genera las multas sinteticas del DMQ.")
-    parser.add_argument("--solo-muestra", action="store_true", help="genera solo 100 000 filas")
-    solo_muestra = parser.parse_args().solo_muestra
-
-    spark = crear_spark("GeneradorBatch")
-    mostrar_config(spark)
-    trabajos = [(FILAS_MUESTRA, RUTA_MUESTRA)]
-    if not solo_muestra:
-        trabajos.append((FILAS_BATCH, RUTA_BATCH))
-
-    for n_filas, ruta in trabajos:
-        print(f"\n=== {n_filas:,} filas base -> {ruta} ===")
-        t_gen = escribir_parquet(generar_multas(spark, n_filas), ruta)
-        df = comprobar(spark, ruta, n_filas)
-        print(f"t_gen: {t_gen:.2f} s")
-    mostrar_patrones(df)
-    spark.stop()
-
-
-if __name__ == "__main__":
-    main()
