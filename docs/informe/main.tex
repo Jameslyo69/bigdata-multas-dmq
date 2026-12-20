@@ -39,6 +39,11 @@
   columns=fullflexible,keepspaces=true,upquote=true,aboveskip=8pt,belowskip=8pt,
   literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1 {ñ}{{\~n}}1}
 
+\lstdefinestyle{salida}{language={},numbers=none,basicstyle=\ttfamily\scriptsize,
+  backgroundcolor=\color{white},keywordstyle={},stringstyle={},commentstyle={},breaklines=true,xleftmargin=0pt}
+\lstdefinestyle{salidaancha}{style=salida,basicstyle=\ttfamily\fontsize{5.6}{6.8}\selectfont,breaklines=false}
+\renewcommand{\lstlistingname}{Código}
+
 \begin{document}
 \input{secciones/00_portada}
 \input{secciones/01_introduccion}

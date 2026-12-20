@@ -6,6 +6,15 @@ y códigos de placa idénticos en ambos entornos.
 comparación de tiempos. Corregirla antes del benchmark resultó más sencillo que explicarla después.
 \item Las placas se sustituyen por códigos cortos y repetibles, útiles para estudiar la reincidencia sin
 exponer el dato original. La protección depende, sin embargo, de mantener la sal en secreto.
+\item El flujo por lotes procesó 5\,050\,042 registros y justificó cada uno: 4\,955\,235 quedaron
+limpios y el resto se explica por duplicados, lecturas en cuarentena y multas anuladas sin valor.
+\item La regla IQR separó exactamente las 24\,962 lecturas de sensor averiado, sin afectar las
+velocidades normales, y las conservó para su revisión en lugar de borrarlas.
+\item DataFrames y SparkSQL produjeron los mismos 24 grupos. Elegir una u otra API es cuestión de
+legibilidad, no de resultado.
+\item Particionar por sector permitió que una consulta de un solo corredor abriera 1 de 6 archivos.
+La limpieza y la generación concentran el tiempo de ejecución, por lo que serían las primeras
+candidatas a optimizar.
 \item El repositorio conserva el código y la configuración, mientras que los datos se regeneran; esto
 lo mantiene liviano y facilita repetir el trabajo.
 \end{itemize}
