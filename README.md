@@ -9,22 +9,66 @@ Distrito Metropolitano de Quito (DMQ) con Apache Spark.
 
 ## Alcance
 
-| Hito | Semana | Contenido |
-|---|---|---|
-| `v1-batch` | 10 | Procesamiento por lotes de más de 5 millones de multas |
-| `v2-streaming` | 11 | Telemetría de fotorradares con Structured Streaming |
+| Hito | Semana | Contenido | Estado |
+|---|---|---|---|
+| `v1-batch` | 10 | Procesamiento por lotes de más de 5 millones de multas | Publicado |
+| `v2-streaming` | 11 | Telemetría de fotorradares con Structured Streaming | En desarrollo |
 
 Los datos son **sintéticos** y se generan con la semilla fija `SEED = 42`.
 
 ## Equipo
 
-| Integrante | Responsabilidad | Rama |
+| Integrante | Responsabilidad |
+|---|---|
+| James Caiño | Infraestructura, LOPDP, esquemas y Docker |
+| Emanuel Encalado | Generador batch, productor en vivo e integración |
+| Eduardo Fogacho | Calidad de datos, cuarentena IQR y alertas |
+| Aaron Palacios | Transformaciones, SparkSQL y ventanas |
+| Adrián Trujillo | Optimización, particionamiento y checkpoints |
+
+Cada integrante trabaja en su propia rama `feature/...` y la integra en `main`
+mediante un pull request.
+
+## Flujo por lotes (semana 10)
+
+| Etapa | Módulo | Resultado |
 |---|---|---|
-| James Caiño | Infraestructura, LOPDP, esquemas y Docker | `feature/james-infra` |
-| Emanuel Encalado | Generador batch y productor en vivo | `feature/emanuel-generator` |
-| Eduardo Fogacho | Calidad de datos, cuarentena IQR y alertas | `feature/eduardo-calidad` |
-| Aaron Palacios | Transformaciones, SparkSQL y ventanas | `feature/aaron-analitica` |
-| Adrián Trujillo | Optimización, particionamiento y checkpoints | `feature/adrian-optimizacion` |
+| 1. Generación | `src/generators/gen_batch_5m.py` | Multas con ruido controlado en `datalake/raw` |
+| 2. Calidad | `src/quality/calidad_batch.py` | Deduplicación, cuarentena IQR, descarte e imputación |
+| 3. Analítica | `src/analytics/analitica_batch.py` | Indicadores por sector y tipo con DataFrames y SparkSQL |
+| 4. Persistencia | `notebooks/S10_Adrian_Optimizacion_Benchmark.ipynb` | Parquet particionado por `sector_vial` en `datalake/curated` |
+
+El cuaderno `notebooks/Proyecto_Integrador_BigData_DMQ_Eduardo.ipynb` ejecuta las
+cuatro etapas de principio a fin.
+
+### Resultados de la corrida integrada (Google Colab)
+
+| Indicador | Valor |
+|---|---|
+| Filas generadas | 5 050 042 |
+| Duplicados eliminados | 50 042 |
+| Lecturas enviadas a cuarentena | 24 962 |
+| Multas anuladas sin valor descartadas | 19 803 |
+| Montos imputados | 229 471 |
+| Filas limpias | 4 955 235 |
+| Grupos analíticos (sector × tipo) | 24 |
+| DataFrames y SparkSQL coinciden | Sí |
+
+| Tiempo | Segundos |
+|---|---|
+| Generación (`t_gen`) | 114.2 |
+| Calidad (`t_calidad`) | 119.7 |
+| Analítica (`t_batch`) | 5.0 |
+| Escritura (`t_write`) | 4.3 |
+
+## Flujo en tiempo real (semana 11)
+
+| Componente | Módulo | Estado |
+|---|---|---|
+| Productor de radar en vivo | `src/generators/gen_radar_live.py` | En rama, pendiente de integrar |
+| Alertas de más de 110 km/h | `src/streaming/stream_alertas.py` | Pendiente |
+| Ventanas de 10 s con watermark | `src/streaming/stream_ventanas.py` | Pendiente |
+| Persistencia con checkpoint | `src/streaming/stream_persistencia.py` | Integrado |
 
 ## Estructura
 
@@ -35,11 +79,14 @@ Los datos son **sintéticos** y se generan con la semilla fija `SEED = 42`.
 | `datalake/curated` | Resultados limpios y particionados |
 | `stream_input` | Archivos JSON que llegan en vivo |
 | `checkpoints` | Estado de recuperación del streaming |
-| `src/config` | Configuración de Spark y anonimización |
-| `src/generators` | Generadores de datos |
+| `src/config` | Sesión de Spark, esquema y anonimización |
+| `src/generators` | Generadores por lotes y en vivo |
+| `src/quality` | Limpieza y cuarentena |
+| `src/analytics` | Indicadores con DataFrames y SparkSQL |
 | `src/streaming` | Consultas en tiempo real |
+| `src/utils` | Utilidades de rutas, medición y pruebas |
 | `notebooks` | Cuadernos de ejecución y evidencia |
-| `docs` | Informe y documentación |
+| `docs` | Informe, benchmark y evidencias |
 
 Git conserva las carpetas de datos, pero no su contenido.
 
@@ -54,6 +101,8 @@ Ambos entornos usan **Spark 4.3.0**.
     !rm -rf bigdata-multas-dmq
     !git clone https://github.com/Jameslyo69/bigdata-multas-dmq.git
     %cd bigdata-multas-dmq
+
+Después, abrir y ejecutar el cuaderno integrador.
 
 ### Docker
 
@@ -73,6 +122,7 @@ En Docker, agrega esto al inicio del cuaderno:
 ### Uso básico
 
     from src.config.spark_session import crear_spark, mostrar_config
+    from src.config.spark_schemas import ESQUEMA_MULTAS, validar_esquema
     from src.config.lopdp import anonimizar_placas
 
     spark = crear_spark()
@@ -91,7 +141,8 @@ En Docker, agrega esto al inicio del cuaderno:
 ## Protección de datos (LOPDP)
 
 Las placas se reemplazan por `placa_hash`: SHA-256 con sal, truncado a 8
-caracteres hexadecimales. La placa original se elimina del conjunto de datos.
+caracteres hexadecimales. El generador aplica esta protección antes de guardar
+los datos, de modo que ninguna placa original llega al Data Lake.
 
 - Técnicamente es una **seudonimización**: quien conozca la sal puede recalcular los códigos.
 - La sal incluida es pública y solo sirve para datos sintéticos. Con datos reales
