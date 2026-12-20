@@ -1,0 +1,82 @@
+{
+    "autor": "Eduardo Fogacho",
+    "semana": 10,
+    "ambiente": "Google Colab",
+    "spark_version": "4.3.0",
+    "configuracion": {
+        "modo": "local[*]",
+        "paralelismo": 2,
+        "memoria_driver": "4g",
+        "particiones_shuffle": "8"
+    },
+    "muestra_100k": {
+        "tiempo_segundos": 12.237524211999698,
+        "metricas": {
+            "total_raw": 100990,
+            "total_unicos": 100000,
+            "duplicados_eliminados": 990,
+            "total_outliers_iqr": 544,
+            "total_cuarentena": 544,
+            "total_descartados": 447,
+            "total_imputados": 4595,
+            "total_limpios": 99009,
+            "montos_nulos_finales": 0
+        },
+        "iqr": {
+            "q1": 55.73,
+            "q3": 110.11,
+            "iqr": 54.38,
+            "limite_inferior": -25.84000000000001,
+            "limite_superior": 191.68
+        },
+        "diagnostico_inicial": {
+            "total_registros": 100990,
+            "ids_unicos": 100000,
+            "montos_nulos": 5118,
+            "lecturas_anomalas": 547,
+            "anuladas_sin_valor": 456
+        },
+        "diagnostico_final": {
+            "total_registros": 99009,
+            "ids_unicos": 99009,
+            "montos_nulos": 0,
+            "lecturas_anomalas": 0,
+            "anuladas_sin_valor": 0
+        }
+    },
+    "batch_5m": {
+        "tiempo_segundos": 86.67274914300106,
+        "metricas": {
+            "total_raw": 5050042,
+            "total_unicos": 5000000,
+            "duplicados_eliminados": 50042,
+            "total_outliers_iqr": 24962,
+            "total_cuarentena": 24962,
+            "total_descartados": 19803,
+            "total_imputados": 229471,
+            "total_limpios": 4955235,
+            "montos_nulos_finales": 0
+        },
+        "iqr": {
+            "q1": 55.74,
+            "q3": 110.23,
+            "iqr": 54.49,
+            "limite_inferior": -25.994999999999997,
+            "limite_superior": 191.965
+        },
+        "diagnostico_inicial": {
+            "total_registros": 5050042,
+            "ids_unicos": 5000000,
+            "montos_nulos": 253080,
+            "lecturas_anomalas": 25194,
+            "anuladas_sin_valor": 20112
+        },
+        "diagnostico_final": {
+            "total_registros": 4955235,
+            "ids_unicos": 4955235,
+            "montos_nulos": 0,
+            "lecturas_anomalas": 0,
+            "anuladas_sin_valor": 0
+        }
+    }
+}

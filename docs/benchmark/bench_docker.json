@@ -1,0 +1,18 @@
+{
+  "entorno": "docker",
+  "n_filas": 5000000,
+  "tiempos_s": {
+    "t_gen": 13.468,
+    "t_batch": 3.63,
+    "t_limpieza": 0.698,
+    "t_write": 19.27,
+    "t_sql": 0.529
+  },
+  "cpu_logicas": 20,
+  "so": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "python": "3.14.11",
+  "spark": "4.3.0",
+  "driver_memory": "2g",
+  "shuffle_partitions": "8",
+  "ram_total_gb": 16.6
+}

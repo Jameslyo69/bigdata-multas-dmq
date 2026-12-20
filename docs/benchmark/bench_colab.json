@@ -1,0 +1,18 @@
+{
+  "entorno": "colab",
+  "n_filas": 5000000,
+  "tiempos_s": {
+    "t_gen": 36.603,
+    "t_batch": 21.571,
+    "t_limpieza": 0.392,
+    "t_write": 89.726,
+    "t_sql": 2.009
+  },
+  "cpu_logicas": 2,
+  "so": "Linux-6.6.159+-x86_64-with-glibc2.39",
+  "python": "3.13.18",
+  "spark": "4.3.0",
+  "driver_memory": "4g",
+  "shuffle_partitions": "8",
+  "ram_total_gb": 13.6
+}
