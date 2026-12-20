@@ -179,10 +179,12 @@ Versión de Spark & 4.3.0 & 4.3.0\\\hline
 \end{tabular}
 \end{table}
 
-El equipo anfitrión dispone de 16~GB de RAM, aunque Docker solo ve una parte. Una medición puntual con
-\texttt{docker stats} (Figura~\ref{fig:stats}) registró un uso de 1.315~GiB, equivalente al 32.89\,\%
-del límite de 4~GiB, y un 20.07\,\% de CPU. Es una fotografía de un instante y no un promedio de
-carga, pero indica que en ese momento el contenedor trabajaba con margen de memoria.
+El equipo anfitrión dispone de 16~GB de RAM, aunque Docker solo ve una parte. La Figura~\ref{fig:stats}
+muestra una primera medición con \texttt{docker stats}. Para el benchmark de la
+Sección~\ref{sec:optimizacion}, el consumo se registró cada cinco segundos durante toda la corrida.
+El máximo de CPU fue 1036\,\%, es decir, unos diez de los dieciséis núcleos trabajando a la vez, y el
+de memoria fue 3.19~GiB, el 79.75\,\% del límite del contenedor, durante la etapa de limpieza. Al
+terminar, el uso se estabilizó en 2.70~GiB, porque la sesión de Spark conservaba datos en caché.
 
 \begin{figure}[!htb]\centering
 \includegraphics[width=.92\linewidth]{docker_stats}

@@ -1,7 +1,8 @@
 \section{Conclusiones}
 \begin{itemize}
-\item La infraestructura común permitió ejecutar los mismos módulos en Colab y en Docker, con conteos
-y códigos de placa idénticos en ambos entornos.
+\item La infraestructura común permitió ejecutar el mismo flujo en Colab y en Docker con resultados
+idénticos. En el equipo local, con 16 núcleos, las etapas pesadas fueron unas tres veces más rápidas
+que en Colab, con 2 núcleos, aun con la mitad de memoria para el driver.
 \item Centralizar la sesión de Spark dejó a la vista una diferencia de versiones que habría afectado la
 comparación de tiempos. Corregirla antes del benchmark resultó más sencillo que explicarla después.
 \item Las placas se sustituyen por códigos cortos y repetibles, útiles para estudiar la reincidencia sin
