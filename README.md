@@ -41,7 +41,7 @@ mediante un pull request.
 El cuaderno `notebooks/Proyecto_Integrador_BigData_DMQ_Eduardo.ipynb` ejecuta las
 cuatro etapas de principio a fin.
 
-### Resultados de la corrida integrada (Google Colab)
+### Resultados de la corrida integrada
 
 | Indicador | Valor |
 |---|---|
@@ -54,12 +54,18 @@ cuatro etapas de principio a fin.
 | Grupos analíticos (sector × tipo) | 24 |
 | DataFrames y SparkSQL coinciden | Sí |
 
-| Tiempo | Segundos |
-|---|---|
-| Generación (`t_gen`) | 114.2 |
-| Calidad (`t_calidad`) | 119.7 |
-| Analítica (`t_batch`) | 5.0 |
-| Escritura (`t_write`) | 4.3 |
+Los conteos fueron idénticos en Google Colab y en Docker. Los tiempos, en segundos:
+
+| Etapa | Google Colab | Docker local | Docker frente a Colab |
+|---|---|---|---|
+| Generación (`t_gen`) | 114.2 | 38.5 | 3.0 veces más rápido |
+| Calidad (`t_calidad`) | 119.7 | 35.6 | 3.4 veces más rápido |
+| Analítica (`t_batch`) | 5.0 | 1.3 | 3.8 veces más rápido |
+| Escritura (`t_write`) | 4.3 | 3.9 | Similar |
+
+Durante la corrida en Docker, `docker stats` registró un máximo de 1036 % de CPU
+(unos 10 de los 16 núcleos) y 3.19 GiB de memoria, el 79.75 % del límite del
+contenedor. El registro completo está en `docs/benchmark/docker_stats_s10.txt`.
 
 ## Flujo en tiempo real (semana 11)
 

@@ -13,7 +13,6 @@ Los resultados se guardan en la zona \texttt{curated} particionados por \texttt{
 (por ejemplo, \texttt{Simon\_Bolivar}) y los datos se reagrupan con \texttt{repartition}, de manera que
 cada sector quede en un solo archivo y no en decenas de archivos pequeños.
 
-\needspace{14\baselineskip}
 \begin{lstlisting}[language=Python,firstnumber=9,caption={Escritura particionada en el cuaderno de Adrián.},label=cod:particion]
 with bench.medir("t_write"):
     # 1. Resumen agregado (pequeño) en un solo archivo, como hace el ingeniero con coalesce(1)
@@ -42,18 +41,26 @@ Archivos realmente leídos: curated filtrado = 1 de 6 | raw filtrado = 4 de 4 (s
 La columna \texttt{sector\_vial} es apropiada para particionar porque solo tiene seis valores. Hacerlo
 por \texttt{placa\_hash} produciría cientos de miles de carpetas con muy pocos datos cada una.
 
-La Tabla~\ref{tab:bench} reúne los tiempos de la corrida integrada en Colab. La generación y la
-limpieza son las etapas más costosas, porque recorren los cinco millones de filas y requieren varios
-\emph{shuffles}. La agregación y la escritura trabajan sobre datos ya limpios y en caché, por lo que
-terminan en pocos segundos.
+El mismo cuaderno integrador se ejecutó en Google Colab y en el contenedor de Docker, con Spark
+4.3.0 en ambos casos. Los dos entornos obtuvieron exactamente los mismos conteos, y la
+Tabla~\ref{tab:bench} compara sus tiempos. La generación y la limpieza son las etapas más costosas,
+porque recorren los cinco millones de filas y requieren varios \emph{shuffles}.
+
+Docker fue entre 3.0 y 3.8 veces más rápido en las tres primeras etapas, aunque su driver tenía la
+mitad de memoria. La diferencia se explica sobre todo por el paralelismo: Spark dispuso de 16
+núcleos en el equipo local y de 2 en Colab, y el registro de \texttt{docker stats} muestra que llegó a
+ocupar unos diez a la vez. La escritura apenas cambió, porque solo guarda un resumen de 24 filas y su
+costo lo dominan la apertura y el cierre de archivos, no el cálculo. Conviene recordar que se trata de
+una sola corrida por entorno y que Colab comparte su hardware con otros usuarios, de modo que las
+cifras indican un orden de magnitud y no una medida exacta.
 
 \begin{table}[!htb]\centering\small
-\caption{Tiempos de la corrida integrada en Google Colab.}\label{tab:bench}
-\begin{tabular}{|l|l|r|}\hline
-\textbf{Métrica} & \textbf{Etapa} & \textbf{Segundos}\\\hline
-$t_{gen}$ & Generación y escritura del histórico & 114.2\\\hline
-$t_{calidad}$ & Limpieza y cuarentena & 119.7\\\hline
-$t_{batch}$ & Agregación con DataFrames & 5.0\\\hline
-$t_{write}$ & Escritura particionada del resumen & 4.3\\\hline
+\caption{Tiempos de la corrida integrada, en segundos.}\label{tab:bench}
+\begin{tabular}{|l|l|r|r|}\hline
+\textbf{Métrica} & \textbf{Etapa} & \textbf{Colab} & \textbf{Docker}\\\hline
+$t_{gen}$ & Generación y escritura del histórico & 114.2 & 38.5\\\hline
+$t_{calidad}$ & Limpieza y cuarentena & 119.7 & 35.6\\\hline
+$t_{batch}$ & Agregación con DataFrames & 5.0 & 1.3\\\hline
+$t_{write}$ & Escritura particionada del resumen & 4.3 & 3.9\\\hline
 \end{tabular}
 \end{table}
