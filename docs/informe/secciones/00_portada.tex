@@ -39,7 +39,10 @@ registros con el monitoreo de fotorradares en flujo continuo. En esta primera et
 infraestructura común: un repositorio compartido, un Data Lake por zonas, una
 configuración única de Spark y un mecanismo que protege las placas mediante SHA-256. La base se
 comprobó en Google Colab y en un contenedor Docker, ambos con Spark 4.3.0, y los dos entornos
-devolvieron los mismos resultados.
+devolvieron los mismos resultados. Sobre ella se generaron 5\,050\,042 multas con errores
+intencionales; la limpieza conservó 4\,955\,235, envió 24\,962 lecturas anómalas a cuarentena y el
+análisis, idéntico con DataFrames y con SparkSQL, estimó una recaudación del 47.6\,\% del valor
+emitido.
 
 \textbf{Palabras clave:} Big Data, Apache Spark, Data Lake, Docker, protección de datos, LOPDP.
 \end{list}

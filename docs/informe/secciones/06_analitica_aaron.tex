@@ -1,14 +1,86 @@
 % Responsable: Aaron Palacios
-% Al ejecutar: añadir tabla de recaudación por sector y tipo, comparación DataFrame/SQL y t_sql.
 \section{Análisis con DataFrames y SparkSQL}\label{sec:analitica}
-El análisis agrupa las multas por \texttt{sector\_vial} y \texttt{tipo\_infraccion} para obtener tres
-indicadores: recaudación total, valor promedio y número de infracciones. La misma consulta se plantea
-con la API de DataFrames y con SparkSQL, a través de una vista temporal. Ambas formas pasan por el
-mismo optimizador, por lo que deben devolver resultados equivalentes; contrastarlas sirve como control
-de consistencia.
+El análisis, en \texttt{src/analytics/analitica\_batch.py}, agrupa las multas limpias por
+\texttt{sector\_vial} y \texttt{tipo\_infraccion}. Para cada grupo calcula el total emitido, el total
+recaudado, el valor promedio y el número de multas. Se distingue lo emitido de lo recaudado porque solo
+las multas en estado \texttt{Pagada} representan dinero cobrado. Las multas anuladas se excluyen en
+ambos casos.
 
-También conviene distinguir dos tipos de operaciones. En las transformaciones \emph{narrow}, como
-\texttt{filter} o \texttt{withColumn}, cada partición se procesa por separado. En las \emph{wide}, como
-\texttt{groupBy}, las filas de un mismo grupo pueden encontrarse en particiones distintas y deben
-redistribuirse. Ese intercambio, conocido como \emph{shuffle}, suele concentrar buena parte del costo
-de una consulta.
+La misma consulta se escribió con la API de DataFrames (Código~\ref{cod:df}) y en SparkSQL sobre una
+vista temporal (Código~\ref{cod:sql}). Las dos pasan por el mismo optimizador, y en la corrida
+integrada devolvieron exactamente las mismas 24 filas. La agregación con DataFrames tardó 5.0~s.
+
+\begin{lstlisting}[language=Python,firstnumber=42,caption={Agregación con la API de DataFrames.},label=cod:df]
+def resumen_dataframe(df, columnas=("sector_vial", "tipo_infraccion")):
+    """Agregacion con la API de DataFrames.
+
+    filter es una transformacion narrow; groupBy y orderBy son wide (shuffle).
+    """
+    return (
+        df.filter(no_anulada())
+        .groupBy(*columnas)
+        .agg(*indicadores())
+        .orderBy(F.desc("total_recaudado_usd"))
+    )
+\end{lstlisting}
+
+\begin{lstlisting}[language=Python,firstnumber=55,caption={La misma consulta en SparkSQL.},label=cod:sql]
+CONSULTA_SQL = f"""
+SELECT sector_vial,
+       tipo_infraccion,
+       ROUND(SUM(valor_multa_usd), 2) AS total_emitido_usd,
+       ROUND(SUM(CASE WHEN estado_pago = 'Pagada' THEN valor_multa_usd ELSE 0 END), 2)
+           AS total_recaudado_usd,
+       ROUND(AVG(valor_multa_usd), 2) AS valor_promedio_usd,
+       COUNT(*) AS n_multas
+FROM {VISTA}
+WHERE estado_pago <> 'Anulada'
+GROUP BY sector_vial, tipo_infraccion
+ORDER BY total_recaudado_usd DESC
+"""
+\end{lstlisting}
+
+La Tabla~\ref{tab:sector} resume los 24 grupos por sector. Los totales de esta tabla se obtuvieron
+sumando las filas de la Código~\ref{sal:resumen}.
+
+\begin{table}[!htb]\centering\small
+\caption{Multas no anuladas por sector, en millones de dólares.}\label{tab:sector}
+\begin{tabular}{|l|r|r|r|r|}\hline
+\textbf{Sector} & \textbf{Multas} & \textbf{Emitido} & \textbf{Recaudado} & \textbf{Cobro}\\\hline
+Simón Bolívar & 1\,191\,462 & 257.94 & 122.64 & 47.5\,\%\\\hline
+Mariscal Sucre & 916\,109 & 198.29 & 94.41 & 47.6\,\%\\\hline
+Ruta Viva & 823\,933 & 178.38 & 85.00 & 47.7\,\%\\\hline
+10 de Agosto & 640\,736 & 138.55 & 65.87 & 47.5\,\%\\\hline
+Maldonado & 548\,238 & 118.47 & 56.51 & 47.7\,\%\\\hline
+Guayasamín & 456\,702 & 98.98 & 46.99 & 47.5\,\%\\\hline
+\textbf{Total} & \textbf{4\,577\,180} & \textbf{990.60} & \textbf{471.43} & \textbf{47.6\,\%}\\\hline
+\end{tabular}
+\end{table}
+
+La Av.~Simón Bolívar concentra el 26\,\% de las multas, en línea con el peso que le asignó el
+generador. El exceso de velocidad aporta el 58\,\% de lo emitido, porque es la infracción más frecuente
+y la más cara, con un promedio de 305~USD; sin embargo, solo se cobra el 41\,\% de su valor, frente al
+71\,\% en las multas por estacionamiento. Este patrón también proviene de las reglas del simulador, en
+las que una multa más cara tiene menos probabilidad de pagarse, por lo que no debe leerse como un
+hallazgo sobre Quito.
+
+\begin{lstlisting}[style=salidaancha,caption={Primeras filas de la agregación en la corrida integrada.},label=sal:resumen]
+Grupos: 24; t_batch: 5.00 s
++--------------+----------------+-----------------+-------------------+------------------+--------+
+|sector_vial   |tipo_infraccion |total_emitido_usd|total_recaudado_usd|valor_promedio_usd|n_multas|
++--------------+----------------+-----------------+-------------------+------------------+--------+
+|Simón Bolívar |Exceso Velocidad|1.5061983757E8   |6.182470362E7      |305.05            |493761  |
+|Mariscal Sucre|Exceso Velocidad|1.1573818457E8   |4.755961241E7      |304.97            |379512  |
+|Ruta Viva     |Exceso Velocidad|1.0407827835E8   |4.279673576E7      |305.04            |341195  |
+|10 de Agosto  |Exceso Velocidad|8.081441433E7    |3.307341879E7      |304.97            |264990  |
+|Simón Bolívar |Semáforo Rojo   |6.442177559E7    |3.282122169E7      |219.84            |293046  |
+|Maldonado     |Exceso Velocidad|6.8919268E7      |2.839601292E7      |304.77            |226137  |
+|Mariscal Sucre|Semáforo Rojo   |4.957187111E7    |2.52419539E7       |220.02            |225308  |
+|Guayasamín    |Exceso Velocidad|5.78552703E7     |2.370437941E7      |305.34            |189477  |
+\end{lstlisting}
+
+En el plan de esta consulta, \texttt{filter} es una transformación \emph{narrow}: cada partición la
+resuelve por separado. \texttt{groupBy} y \texttt{orderBy}, en cambio, son \emph{wide}: las filas de un
+mismo grupo pueden estar en particiones distintas y deben redistribuirse. Por eso el plan muestra un
+\texttt{HashAggregate} parcial, un \texttt{Exchange}, el \texttt{HashAggregate} final y un segundo
+\texttt{Exchange} para ordenar.

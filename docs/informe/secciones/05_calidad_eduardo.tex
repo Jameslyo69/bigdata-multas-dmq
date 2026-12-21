@@ -1,20 +1,90 @@
 % Responsable: Eduardo Fogacho
-% Al ejecutar: añadir Q1, Q3, límites, registros en cuarentena, trazabilidad y captura de PushedFilters.
 \section{Calidad de datos y cuarentena}\label{sec:calidad}
-La limpieza empieza por los duplicados. Como \texttt{id\_multa} identifica cada infracción, se conserva
-un solo registro por identificador. Después se descartan las multas anuladas, que no representan
-recaudación, y se imputan los valores económicos ausentes según el tipo de infracción.
-
-Las velocidades anómalas se detectan con la regla del rango intercuartílico~\cite{tukey}, que considera
-atípico todo valor situado fuera del intervalo
+La limpieza está reunida en la función \texttt{limpiar\_multas}, dentro del módulo
+\texttt{src/quality/calidad\_batch.py}. Primero valida el esquema y elimina los duplicados con
+\texttt{dropDuplicates}, usando \texttt{id\_multa} como clave. Después
+calcula los cuartiles de \texttt{velocidad\_kmh} con \texttt{approxQuantile}, que evita ordenar por
+completo cinco millones de valores, y obtiene los límites del rango intercuartílico~\cite{tukey}
+(Código~\ref{cod:iqr}):
 \begin{equation}
 [\,Q_1-1.5\cdot IQR\;;\;Q_3+1.5\cdot IQR\,],\qquad IQR=Q_3-Q_1 .
 \end{equation}
-Los cuartiles se estiman con \texttt{approxQuantile}, adecuado para grandes volúmenes porque evita
-ordenar por completo la columna. Los registros fuera del intervalo no se borran: se trasladan a
-\texttt{datalake/quarantine}. Una lectura de 280~km/h puede no servir para calcular un promedio, pero
-sí para localizar un fotorradar averiado.
 
-Al leer los datos, el filtrado aprovecha que Parquet guarda estadísticas por bloque. Cuando Spark
-puede trasladar una condición hasta la lectura, el plan la muestra como \texttt{PushedFilters} y se
-evita cargar bloques que no contienen filas útiles.
+\begin{lstlisting}[language=Python,firstnumber=44,caption={Cálculo de los límites IQR en \texttt{calidad\_batch.py}.},label=cod:iqr]
+def calcular_iqr(
+    df: DataFrame,
+    columna: str = "velocidad_kmh"
+) -> dict:
+    """
+    Calcula los cuartiles, el rango intercuartílico
+    y los límites estadísticos de una variable numérica.
+    """
+
+    cuantiles = df.approxQuantile(
+        columna,
+        [0.25, 0.75],
+        0.001
+    )
+
+    if len(cuantiles) != 2:
+        raise ValueError("No existen datos suficientes para calcular IQR.")
+
+    q1, q3 = cuantiles
+
+    iqr = q3 - q1
+
+    return {
+        "q1": q1,
+        "q3": q3,
+        "iqr": iqr,
+        "limite_inferior": q1 - 1.5 * iqr,
+        "limite_superior": q3 + 1.5 * iqr
+    }
+\end{lstlisting}
+
+Con los datos completos se obtuvo $Q_1=55.74$ y $Q_3=110.23$~km/h, de modo que el límite superior
+quedó en 191.97~km/h. Las 24\,962 lecturas que lo superan coinciden con las lecturas de más de
+250~km/h, es decir, con los fallos de sensor inyectados. Esos registros no se borran: se guardan en
+\texttt{datalake/quarantine}, donde pueden servir para localizar radares averiados.
+
+Luego se descartan las multas anuladas que no tienen valor, porque no aportan información económica,
+y los montos vacíos restantes se completan. En los excesos de velocidad el valor se reconstruye con la
+misma regla del generador; en las demás infracciones se usa la mediana de su tipo. La función termina
+comprobando que no quedan nulos, duplicados ni velocidades imposibles, y que cada registro de entrada
+está justificado en la salida (Código~\ref{sal:calidad}):
+\begin{equation}
+5\,050\,042 = 4\,955\,235 + 50\,042 + 24\,962 + 19\,803 .
+\end{equation}
+
+\begin{lstlisting}[style=salida,caption={Métricas de calidad de la corrida integrada.},label=sal:calidad]
+{
+  "total_raw": 5050042,
+  "total_unicos": 5000000,
+  "duplicados_eliminados": 50042,
+  "total_outliers_iqr": 24962,
+  "total_cuarentena": 24962,
+  "total_descartados": 19803,
+  "total_imputados": 229471,
+  "total_limpios": 4955235,
+  "montos_nulos_finales": 0
+}
+\end{lstlisting}
+
+La etapa completa tardó 119.7~s en Colab. Al consultar las lecturas anómalas sobre el Parquet, el plan
+muestra la condición como \texttt{PushedFilters} (Código~\ref{sal:pushed}): el filtro llega hasta la
+lectura y Parquet puede descartar bloques cuyas estadísticas indican que no contienen velocidades
+superiores a 250~km/h.
+
+\begin{lstlisting}[style=salida,caption={Filtro empujado hasta la lectura de Parquet.},label=sal:pushed]
+== Physical Plan ==
+* Filter (3)
++- * ColumnarToRow (2)
+   +- Scan parquet  (1)
+
+
+(1) Scan parquet 
+Output [8]: [id_multa#18426L, placa_hash#18427, fecha_hora#18428, sector_vial#18429, tipo_infraccion#18430, velocidad_kmh#18431, valor_multa_usd#18432, estado_pago#18433]
+Batched: true
+Location: InMemoryFileIndex [file:/content/bigdata-multas-dmq/datalake/raw/multas_quito_batch.parquet]
+PushedFilters: [IsNotNull(velocidad_kmh), GreaterThan(velocidad_kmh,250.0)]
+\end{lstlisting}

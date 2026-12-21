@@ -1,0 +1,22 @@
+{
+  "spark": "4.3.0",
+  "filas_raw": 5050042,
+  "filas_limpias": 4955235,
+  "metricas_calidad": {
+    "total_raw": 5050042,
+    "total_unicos": 5000000,
+    "duplicados_eliminados": 50042,
+    "total_outliers_iqr": 24962,
+    "total_cuarentena": 24962,
+    "total_descartados": 19803,
+    "total_imputados": 229471,
+    "total_limpios": 4955235,
+    "montos_nulos_finales": 0
+  },
+  "grupos_analiticos": 24,
+  "dataframe_sql_coinciden": true,
+  "t_gen_s": 38.5215581299999,
+  "t_calidad_s": 35.602,
+  "t_batch_s": 1.323,
+  "t_write_s": 3.946
+}
